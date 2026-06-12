@@ -1,22 +1,38 @@
-# SynthSenior - AgentOS Day 03
+# 🏛️ SynthSenior: AgentOS Codebase Archaeology Module
 
-SynthSenior is the codebase archaeology and architectural intelligence module for AgentOS. It acts as a synthetic 5-year senior engineer inside any codebase, understanding what code WAS, WHY it changed, and what it WILL break if touched carelessly.
+SynthSenior is the Codebase Archaeology and Architectural Intelligence module for the 30-agent AI operating system, **AgentOS**. 
 
-## Core Capabilities
-- **Codebase Archaeology:** Mines up to 50K Git commits to map "Failure Zones" (files that break repeatedly) and Change Hotspots using time-decay functions.
-- **AST Semantic Parsing:** Uses `tree-sitter` (Python, TS, JS, Go) to extract functions and classes natively, generating zero-cost local embeddings via `sentence-transformers` and ChromaDB.
-- **PR Webhook Pipeline:** Analyzes every incoming GitHub Pull Request in <60 seconds, warning authors if they touch volatile failure zones or repeat previously reverted patterns.
-- **AgentOS Integration:** Writes codebase health scores ("hotspots") to the shared Redis namespace for Sprint Planning (NexusOps) and Incident Responder agents.
+Unlike standard static analysis tools that focus entirely on the current state of a codebase, SynthSenior mines the Git history to understand what breaks, why it breaks, and what the original architectural intent was. It acts as a synthetic 5-year senior engineer.
 
-## Getting Started
+## 🚀 Features
 
-1. Set your `ANTHROPIC_API_KEY` in the `.env` file. (SynthSenior uses Claude Opus for extended thinking / archaeology reasoning).
-2. Set your `GITHUB_TOKEN` to clone private repositories.
-3. Run the AgentOS stack:
+- **Semantic Code Intelligence Layer**: Intelligent AST Chunking (Python, JS, TS, Go) mapped into local ChromaDB embeddings.
+- **Git History Mining**: Detects A → B → revert(B) patterns, extracts Technical Debt, and calculates file `hotspot_scores`.
+- **LLM Reasoning (Multi-Provider)**: Routes tasks automatically between Claude Opus, Groq (Llama-3.3-70b), and OpenRouter (Gemini) based on complexity to optimize API costs.
+- **Real-Time PR Archaeology**: Intercepts GitHub webhooks to post a strict 3-sentence historical context review within 60 seconds.
+- **Onboarding Generator**: Automatically generates "New Engineer Briefs" outlining danger zones and implicit contracts.
+- **Slack Bot Integration**: Rich `/synthsenior` slash commands for instant team intelligence.
+
+## 🛠️ Architecture
+
+SynthSenior exposes a secure internal **Technical Knowledge Graph API** used by other AgentOS modules (NexusOps, Hiring Agent, Incident Response Agent) to query the technical health and failure zones of any synced repository.
+
+## 🐳 Quickstart (Docker Compose)
+
+The AgentOS shared infrastructure is deployed via `docker-compose.yml` in the root of the project.
+
 ```bash
-docker-compose up --build synthsenior
-```
-4. SynthSenior runs on port `8002`.
+# 1. Add your API keys to .env
+cp Day03_SynthSenior/.env.example Day03_SynthSenior/.env
 
-## Architecture Note
-Most code tools simply RAG over the *current* state of the code. SynthSenior treats the Git commit history as a first-class knowledge graph, merging AST chunking with commit sentiment analysis.
+# 2. Start the shared infrastructure and SynthSenior
+docker-compose up -d postgres redis chromadb synthsenior synthsenior_worker
+```
+
+## 🧪 Evaluation Harness
+
+SynthSenior includes a deterministic test suite to evaluate its reasoning hallucination rate and Git mining accuracy.
+
+```bash
+python -m synthsenior.eval.harness
+```

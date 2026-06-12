@@ -17,7 +17,9 @@ from synthsenior.config import get_settings
 from synthsenior.models.schemas import PullRequestEvent, QueryRequest
 from synthsenior.pipelines.pr_review import build_pr_review_graph
 from synthsenior.pipelines.query import build_query_graph
-from synthsenior.server.agentos_api import router as agentos_router
+from synthsenior.agentOS.technical_context_api import agentos_router
+from synthsenior.server.webhook import webhook_router
+from synthsenior.integrations.slack_bot import slack_router
 
 
 pr_graph = build_pr_review_graph()
@@ -46,59 +48,8 @@ app = FastAPI(
 )
 
 app.include_router(agentos_router)
-
-
-def verify_github_signature(payload: bytes, signature: str, secret: str) -> bool:
-    """Verify GitHub webhook payload signature."""
-    if not secret:
-        return True # MVP passthrough if no secret configured
-    if not signature:
-        return False
-    mac = hmac.new(secret.encode('utf-8'), msg=payload, digestmod=hashlib.sha256)
-    expected = "sha256=" + mac.hexdigest()
-    return hmac.compare_digest(expected, signature)
-
-
-@app.post("/v1/webhook/github")
-async def github_webhook(request: Request, x_hub_signature_256: str = Header(None)):
-    """Handle incoming GitHub PR webhooks."""
-    settings = get_settings()
-    payload = await request.body()
-    
-    if not verify_github_signature(payload, x_hub_signature_256, settings.github_webhook_secret):
-        raise HTTPException(status_code=401, detail="Invalid signature")
-        
-    try:
-        data = await request.json()
-        event_name = request.headers.get("x-github-event")
-        
-        if event_name == "pull_request" and data.get("action") in ("opened", "synchronize"):
-            pr = data["pull_request"]
-            repo = data["repository"]
-            
-            event = PullRequestEvent(
-                repo_id=repo["full_name"],
-                pr_number=pr["number"],
-                author=pr["user"]["login"],
-                title=pr["title"],
-                body=pr["body"] or "",
-                diff_url=pr["diff_url"],
-                base_commit=pr["base"]["sha"],
-                head_commit=pr["head"]["sha"]
-            )
-            
-            # Fire LangGraph PR Review Pipeline async
-            logger.info("Processing PR #{} for {}", event.pr_number, event.repo_id)
-            # In production, dispatch to Celery or BackgroundTasks
-            # result = await pr_graph.ainvoke({"event": event})
-            
-            return {"status": "accepted", "message": "PR review queued"}
-            
-        return {"status": "ignored", "message": "Not a PR open/sync event"}
-    except Exception as e:
-        logger.error("Webhook processing failed: {}", e)
-        raise HTTPException(status_code=500, detail=str(e))
-
+app.include_router(webhook_router)
+app.include_router(slack_router)
 
 @app.post("/v1/query")
 async def ask_synthsenior(request: QueryRequest):

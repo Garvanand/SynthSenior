@@ -198,7 +198,55 @@ class ArchaeologyState(BaseModel):
     failure_zones: Optional[list[FailureZone]] = None
     debt_items: Optional[list[DebtItem]] = None
     llm_response: str = ""
-    evidence_chain: list[Evidence] = Field(default_factory=list)
     confidence: float = 0.0
     model_used: str = ""
     fallback_triggered: bool = False
+
+# --- Briefs Layer Schemas ---
+
+class DangerZone(BaseModel):
+    location: str
+    description: str
+    evidence_shas: list[str]
+    risk_level: str
+
+class FailedAttempt(BaseModel):
+    what_was_tried: str
+    when: str
+    why_it_failed: str
+    evidence_sha: str
+
+class DomainExpert(BaseModel):
+    name: str
+    commit_count: int
+    last_commit_date: date
+    is_active: bool
+
+class NewEngineerBrief(BaseModel):
+    repo_id: str
+    file_path: str
+    generated_at: datetime
+    model_used: str
+
+    # Section 1: What it does
+    purpose: str
+    role_in_system: str
+
+    # Section 2: The dangerous parts
+    danger_zones: list[DangerZone]
+
+    # Section 3: What was tried and failed
+    failed_attempts: list[FailedAttempt]
+
+    # Section 4: The implicit contracts
+    implicit_contracts: list[str]
+
+    # Section 5: Who to ask
+    domain_experts: list[DomainExpert]
+
+    # Section 6: Recent activity
+    recent_changes_summary: str
+    stability_assessment: str
+
+    # Section 7: Before you touch this
+    checklist: list[str]
