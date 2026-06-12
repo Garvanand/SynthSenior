@@ -1,0 +1,202 @@
+"""
+SynthSenior Pydantic Schemas.
+
+Represents data passed between LangGraph nodes, API endpoints,
+and the archaeological mining engines.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from enum import Enum
+from typing import Literal, Optional, Any
+
+from pydantic import BaseModel, Field
+
+
+class RepositorySyncRequest(BaseModel):
+    """Request to onboard or sync a repository."""
+    repo_id: str  # e.g. "owner/repo"
+    clone_url: str
+    branch: str = "main"
+
+
+class CommitType(str, Enum):
+    FEAT = "feat"
+    FIX = "fix"
+    HOTFIX = "hotfix"
+    REVERT = "revert"
+    REFACTOR = "refactor"
+    PERF = "perf"
+    TEST = "test"
+    DOCS = "docs"
+    CHORE = "chore"
+    STYLE = "style"
+    CI = "ci"
+    TEMP = "temp"
+    INCIDENT_RESPONSE = "incident_response"
+    DEBT_ACKNOWLEDGMENT = "debt_acknowledgment"
+    UNKNOWN = "unknown"
+
+
+class CommitRecord(BaseModel):
+    sha: str
+    short_sha: str              # first 8 chars
+    author: str
+    author_email: str
+    timestamp: datetime
+    message: str
+    message_subject: str        # first line only
+    message_body: Optional[str] # rest of message
+    files_changed: list[str]
+    insertions: int
+    deletions: int
+    is_merge: bool
+    is_revert: bool
+    reverts_sha: Optional[str]  # if revert, which commit does it undo?
+    pr_number: Optional[int]    # extracted from merge commit message
+    issue_numbers: list[int]    # extracted from commit body
+    commit_type: CommitType
+    risk_signals: list[str]     # ["touches_payments", "large_deletion", etc.]
+
+
+class MiningResult(BaseModel):
+    commit_count: int
+    files_indexed: int
+    duration_ms: int
+
+
+class FileHistory(BaseModel):
+    file_path: str
+    commits: list[CommitRecord]
+
+
+class RevertChain(BaseModel):
+    original_sha: str
+    revert_sha: str
+    file_path: str
+    description: str
+
+
+class RecurringPattern(BaseModel):
+    file_path: str
+    pattern_description: str
+    commit_shas: list[str]
+    similarity_score: float
+
+
+class FileHotspot(BaseModel):
+    """Represents a file's change frequency and risk."""
+    file_path: str
+    change_frequency: int
+    incident_count: int
+    last_modified: datetime
+    complexity_score: float
+    hotspot_score: float  # 0.0 to 1.0
+
+
+class DebtItem(BaseModel):
+    file_path: str
+    debt_type: str
+    description: str
+    line_number: Optional[int] = None
+    age_days: int
+    introduced_sha: Optional[str] = None
+
+
+class CodebaseScan(BaseModel):
+    """Represents a scan of the current AST and codebase."""
+    repo_id: str
+    scan_date: datetime
+    files: list[str]
+
+
+class FailureZone(BaseModel):
+    file_path: str
+    incident_count: int
+    last_incident_date: datetime
+    average_incident_interval_days: Optional[float]
+    common_failure_patterns: list[str]
+    current_risk_level: str  # low/medium/high/critical
+
+
+class PullRequestEvent(BaseModel):
+    """Webhook payload for a PR."""
+    repo_id: str
+    pr_number: int
+    author: str
+    title: str
+    body: str
+    diff_url: str
+    base_commit: str
+    head_commit: str
+
+
+class PRArchaeologyResult(BaseModel):
+    """Output of the PR review pipeline."""
+    repo_id: str
+    pr_number: int
+    touches_failure_zone: bool
+    failure_zone_files: list[str]
+    repeats_revert_pattern: bool
+    revert_warning: str
+    author_context: str
+    suggested_comment: str
+
+
+class QueryRequest(BaseModel):
+    """On-demand query from a user."""
+    repo_id: str
+    query: str
+    user_context: Optional[str] = None
+
+
+class QueryResponse(BaseModel):
+    """Result of an on-demand query."""
+    answer: str
+    evidence_commits: list[str] = Field(default_factory=list)
+    evidence_files: list[str] = Field(default_factory=list)
+    confidence: float
+
+
+# --- Code Intelligence Layer Schemas ---
+
+class CodeUnit(BaseModel):
+    unit_id: str              # sha256(file_path + unit_type + unit_name)
+    repo_id: str
+    file_path: str
+    language: str
+    unit_type: Literal["function", "class", "method", "module", "interface", "type", "chunk"]
+    unit_name: str
+    start_line: int
+    end_line: int
+    source_code: str          # actual code text
+    docstring: Optional[str]
+    complexity_score: int     # line count as proxy; real cyclomatic if time permits
+    dependencies: list[str]   # other units this calls/imports
+    dependents: list[str]     # other units that call this (populated in second pass)
+    last_modified_sha: str    # from git blame
+    last_modified_date: date
+    author_history: list[str] # unique authors who touched this unit
+    change_count_90d: int     # from Git history cross-reference
+
+
+class IndexingResult(BaseModel):
+    code_units_extracted: int
+    files_processed: int
+    duration_ms: int
+
+
+class DependencyGraph(BaseModel):
+    repo_id: str
+    adjacency_list: dict[str, list[str]]  # unit_id -> list of dependent unit_ids
+
+
+class SearchResult(BaseModel):
+    unit: CodeUnit
+    distance: float
+
+
+class CommitSearchResult(BaseModel):
+    commit: CommitRecord
+    distance: float
