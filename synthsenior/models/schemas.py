@@ -132,33 +132,6 @@ class PullRequestEvent(BaseModel):
     head_commit: str
 
 
-class PRArchaeologyResult(BaseModel):
-    """Output of the PR review pipeline."""
-    repo_id: str
-    pr_number: int
-    touches_failure_zone: bool
-    failure_zone_files: list[str]
-    repeats_revert_pattern: bool
-    revert_warning: str
-    author_context: str
-    suggested_comment: str
-
-
-class QueryRequest(BaseModel):
-    """On-demand query from a user."""
-    repo_id: str
-    query: str
-    user_context: Optional[str] = None
-
-
-class QueryResponse(BaseModel):
-    """Result of an on-demand query."""
-    answer: str
-    evidence_commits: list[str] = Field(default_factory=list)
-    evidence_files: list[str] = Field(default_factory=list)
-    confidence: float
-
-
 # --- Code Intelligence Layer Schemas ---
 
 class CodeUnit(BaseModel):
@@ -200,3 +173,32 @@ class SearchResult(BaseModel):
 class CommitSearchResult(BaseModel):
     commit: CommitRecord
     distance: float
+
+
+# --- Reasoning Layer Schemas ---
+
+class Evidence(BaseModel):
+    evidence_type: Literal["commit", "pr", "file_history", "debt_item", "pattern", "hotspot", "code_unit"]
+    reference: str           # commit SHA or PR number or file path
+    summary: str             # one sentence: what this evidence shows
+    relevance: str           # why this evidence supports the conclusion
+
+
+class ArchaeologyState(BaseModel):
+    """LangGraph State for the reasoning pipeline."""
+    query: str
+    repo_id: str
+    query_type: Literal[
+        "hotspot_query", "failure_zone_query", "decision_history",
+        "new_engineer_brief", "pr_review", "debt_query", "pattern_query", "unknown"
+    ] = "unknown"
+    retrieved_commits: list[CommitRecord] = Field(default_factory=list)
+    retrieved_code_units: list[CodeUnit] = Field(default_factory=list)
+    hotspot_data: Optional[list[FileHotspot]] = None
+    failure_zones: Optional[list[FailureZone]] = None
+    debt_items: Optional[list[DebtItem]] = None
+    llm_response: str = ""
+    evidence_chain: list[Evidence] = Field(default_factory=list)
+    confidence: float = 0.0
+    model_used: str = ""
+    fallback_triggered: bool = False
